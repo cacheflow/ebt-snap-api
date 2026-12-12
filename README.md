@@ -28,7 +28,7 @@ pip install -r requirements.txt
 ## Running the API
 
 ```bash
-uvicorn app.main:app --reload
+uvicorn main:app --reload
 ```
 
 Once running, visit:
@@ -242,6 +242,25 @@ npx -y @modelcontextprotocol/inspector@2.13.0 --web --transport http --server-ur
 ```
 
 **Deploying:** `/mcp` has DNS-rebinding protection and only accepts local `Host` headers by default. Set `MCP_ALLOWED_HOSTS` (comma-separated, e.g. `api.example.com,api.example.com:*`) to your public hostname, or requests get `421 Misdirected Request`.
+
+For example, set these environment variables before starting the server:
+
+```dotenv
+MCP_ALLOWED_HOSTS=ebt-rmp-api-production.up.railway.app
+MCP_ALLOWED_ORIGINS=https://your-client.example.com
+```
+
+Hosts identify the API receiving the request; origins identify the browser page
+making it. Configure them independently. Both accept comma-separated entries
+(with surrounding whitespace ignored). Host entries contain no scheme or path;
+origin entries include `http://` or `https://`, without a path or trailing slash.
+Use exact production origins, including a port only when needed.
+
+Local HTTP origins and loopback hosts are allowed with or without ports. Requests
+without an Origin header are accepted if the Host is allowed. Unlisted Hosts get
+421; unlisted Origins get 403. Restart the server after changing these settings.
+This is MCP transport validation, not CORS configuration; direct cross-origin
+browser clients may also need separately configured CORS middleware.
 
 `mcp` is pinned `<2`: the server uses the 1.x `FastMCP` API.
 

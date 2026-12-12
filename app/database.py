@@ -34,6 +34,7 @@ def get_engine() -> Engine:
     engine_options["poolclass"] = NullPool
     engine_options["connect_args"] = {
         "prepare_threshold": None,
+        "connect_timeout": 10,
         **get_ssl_connect_args(),
     }
 

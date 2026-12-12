@@ -46,16 +46,18 @@ Offset = Annotated[
 RecordId = Annotated[int, Field(description="USDA record_id of the location.")]
 
 
+def _env_list(name: str) -> list[str]:
+    return [value for item in os.getenv(name, "").split(",") if (value := item.strip())]
+
+
 def _transport_security() -> TransportSecuritySettings:
-    # DNS-rebinding protection: only these Host headers may reach /mcp. Local
-    # hosts are always allowed; set MCP_ALLOWED_HOSTS (comma-separated, e.g.
-    # "api.example.com,api.example.com:*") for a deployed hostname, or every
-    # /mcp request there gets 421 Misdirected Request.
-    extra = [h.strip() for h in os.getenv("MCP_ALLOWED_HOSTS", "").split(",")]
+    # Host values are hostnames (optionally with ports); origins include a
+    # scheme. Keep these independent: trusting an API host does not authorize
+    # browser clients from that origin. SDK :* patterns require an explicit port.
     return TransportSecuritySettings(
         enable_dns_rebinding_protection=True,
-        allowed_hosts=["127.0.0.1:*", "localhost:*", "[::1]:*", *filter(None, extra)],
-        allowed_origins=["http://127.0.0.1:*", "http://localhost:*", "http://[::1]:*"],
+        allowed_hosts=_env_list("MCP_ALLOWED_HOSTS"),
+        allowed_origins=_env_list("MCP_ALLOWED_ORIGINS"),
     )
 
 
@@ -106,6 +108,7 @@ def create_mcp_server() -> FastMCP:
     ) -> StoreListResponse:
         """Search EBT/SNAP-authorized retailers (grocery stores, supermarkets,
         convenience stores, farmers markets, etc.). Filters combine with AND."""
+        print(f"search_stores called with state={state}, city={city}, zip_code={zip_code}, store_type={store_type}, query={query}, limit={limit}, offset={offset}")
         return await _run(
             lambda s: queries.search_stores(
                 s,

@@ -7,7 +7,7 @@ from app.models import Store
 from app.routers.utils import apply_store_filters
 from app.schemas import StoreListResponse
 
-RMP_STORE_TYPE = "rmp"
+RMP_STORE_TYPE = "Restaurant Meals Program"
 
 
 def search_stores(
