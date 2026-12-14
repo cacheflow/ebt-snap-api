@@ -16,13 +16,19 @@ def search_stores(
     state: str | None = None,
     city: str | None = None,
     zip_code: str | None = None,
+    county: str | None = None,
     store_type: str | None = None,
     q: str | None = None,
     limit: int = 25,
     offset: int = 0,
 ) -> StoreListResponse:
     filters = dict(
-        state=state, city=city, zip_code=zip_code, store_type=store_type, q=q
+        state=state,
+        city=city,
+        zip_code=zip_code,
+        county=county,
+        store_type=store_type,
+        q=q,
     )
     total = (
         session.scalar(

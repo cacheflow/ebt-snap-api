@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
 from app import database
+from app.queries import RMP_STORE_TYPE as RMP
 from app.models import Base, Store
 from main import create_app
 
@@ -69,6 +70,7 @@ def make_store(id: int, record_id: int, name: str, store_type: str, **kw) -> Sto
         state=kw.get("state", "CA"),
         city=kw.get("city", "Los Angeles"),
         zip_code=kw.get("zip_code", "90001"),
+        county=kw.get("county", "Los Angeles"),
     )
 
 
@@ -83,15 +85,17 @@ def client(monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
     with Session(engine) as session:
         session.add_all(
             [
-                make_store(1, 100, "Taco Spot", "rmp"),
-                make_store(2, 101, "Burger Hut", "rmp", state="NY", city="Albany"),
+                make_store(1, 100, "Taco Spot", RMP),
+                make_store(2, 101, "Burger Hut", RMP, state="NY", city="Albany", county="Albany"),
                 make_store(3, 200, "Big Market", "Supermarket"),
             ]
         )
         session.commit()
     monkeypatch.setattr(database, "get_engine", lambda: engine)
 
-    # The MCP transport's DNS-rebinding protection only allows local Hosts.
+    # Default config: no MCP_ALLOWED_HOSTS, so /mcp is open to any client.
+    monkeypatch.delenv("MCP_ALLOWED_HOSTS", raising=False)
+    monkeypatch.delenv("RAILWAY_PUBLIC_DOMAIN", raising=False)
     with TestClient(create_app(), base_url="http://localhost:8000") as client:
         yield client
 
@@ -114,7 +118,7 @@ def test_lists_tools_with_schemas_and_read_only_hints(mcp: McpClient) -> None:
     assert all(t["description"] for t in tools.values())
 
     search = tools["search_stores"]["inputSchema"]
-    assert {"state", "city", "zip_code", "store_type", "query", "limit", "offset"} == set(
+    assert {"state", "city", "zip_code", "county", "store_type", "query", "limit", "offset"} == set(
         search["properties"]
     )
     assert search["properties"]["limit"]["maximum"] == 100
@@ -143,7 +147,7 @@ def test_search_rmp_restaurants_returns_only_rmp(mcp: McpClient) -> None:
     body = structured(mcp.call_tool("search_rmp_restaurants", {}))
 
     assert body["total"] == 2
-    assert {s["store_type"] for s in body["items"]} == {"rmp"}
+    assert {s["store_type"] for s in body["items"]} == {RMP}
 
 
 def test_get_store_returns_record(mcp: McpClient) -> None:
@@ -166,14 +170,72 @@ def test_invalid_arguments_are_rejected(mcp: McpClient) -> None:
     assert result["isError"] is True
 
 
-def test_rejects_unlisted_host_header(client: TestClient) -> None:
-    response = client.post(
+def _tools_list_status(client: TestClient, host: str, origin: str | None = None) -> int:
+    headers = {**MCP_HEADERS, "host": host}
+    if origin:
+        headers["origin"] = origin
+    return client.post(
         "/mcp",
-        headers={**MCP_HEADERS, "host": "evil.example.com"},
+        headers=headers,
         json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"},
-    )
+    ).status_code
 
-    assert response.status_code == 421
+
+@pytest.mark.parametrize(
+    ("host", "origin"),
+    [
+        ("localhost:8000", None),
+        ("ebt-rmp-api-production.up.railway.app", None),
+        ("api.some-custom-domain.com", None),
+        ("api.some-custom-domain.com", "https://chatgpt.com"),
+        ("api.some-custom-domain.com", "https://claude.ai"),
+        ("api.some-custom-domain.com", "http://localhost:6274"),
+    ],
+)
+def test_open_to_any_client_by_default(
+    client: TestClient, host: str, origin: str | None
+) -> None:
+    assert _tools_list_status(client, host, origin) == 200
+
+
+@pytest.mark.parametrize("value", ["", "*", " * "])
+def test_empty_or_wildcard_allowed_hosts_stays_open(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, value: str
+) -> None:
+    monkeypatch.setenv("MCP_ALLOWED_HOSTS", value)
+    with TestClient(create_app(), base_url="http://localhost:8000") as app_client:
+        assert _tools_list_status(app_client, "anything.example.com") == 200
+
+
+@pytest.fixture
+def locked(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
+    monkeypatch.setenv("MCP_ALLOWED_HOSTS", " a.example.com , b.example.com ")
+    monkeypatch.setenv("RAILWAY_PUBLIC_DOMAIN", "ebt.up.railway.app")
+    monkeypatch.setenv("MCP_ALLOWED_ORIGINS", "https://claude.ai")
+    with TestClient(create_app(), base_url="http://localhost:8000") as app_client:
+        yield app_client
+
+
+@pytest.mark.parametrize(
+    "host",
+    ["a.example.com", "b.example.com:443", "ebt.up.railway.app", "localhost", "127.0.0.1:9999"],
+)
+def test_locked_down_allows_listed_hosts(locked: TestClient, host: str) -> None:
+    assert _tools_list_status(locked, host) == 200
+
+
+def test_locked_down_rejects_unlisted_host(locked: TestClient) -> None:
+    assert _tools_list_status(locked, "evil.example.com") == 421
+
+
+def test_locked_down_checks_origin(locked: TestClient) -> None:
+    assert _tools_list_status(locked, "a.example.com", "https://claude.ai") == 200
+    assert _tools_list_status(locked, "a.example.com", "https://evil.example.com") == 403
+
+
+def test_search_stores_filters_by_county(mcp: McpClient) -> None:
+    result = structured(mcp.call_tool("search_stores", {"county": "Albany"}))
+    assert [s["store_name"] for s in result["items"]] == ["Burger Hut"]
 
 
 def test_http_routes_still_work(client: TestClient) -> None:

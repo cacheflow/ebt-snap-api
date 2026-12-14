@@ -51,13 +51,39 @@ def _env_list(name: str) -> list[str]:
     return [value for item in os.getenv(name, "").split(",") if (value := item.strip())]
 
 
+# Always accepted when Host checks are enabled, so local dev keeps working.
+LOCAL_HOSTS = ("localhost", "127.0.0.1", "[::1]")
+
+
+def _host_patterns(host: str) -> list[str]:
+    # The SDK matches Host exactly, or "name:*" for "name:<any port>"; accept both.
+    return [host] if ":" in host.replace("[::1]", "") else [host, f"{host}:*"]
+
+
 def _transport_security() -> TransportSecuritySettings:
-    # Host values are hostnames (optionally with ports); origins include a
-    # scheme. Keep these independent: trusting an API host does not authorize
-    # browser clients from that origin. SDK :* patterns require an explicit port.
+    """Host/Origin checks for /mcp (DNS-rebinding protection). Off by default.
+
+    This server only serves public, read-only data with no auth, so there is
+    nothing for DNS-rebinding protection to guard: any MCP client (Claude,
+    ChatGPT, Claude Code, the Inspector, browser-based clients) can connect,
+    whatever hostname or Origin it arrives with.
+
+    To lock it down, set MCP_ALLOWED_HOSTS (comma-separated hostnames, any
+    port). Then only those, localhost, and RAILWAY_PUBLIC_DOMAIN are accepted
+    (others get 421), and browser Origins must be in MCP_ALLOWED_ORIGINS
+    (others get 403; requests without an Origin header always pass).
+    """
+    extra_hosts = _env_list("MCP_ALLOWED_HOSTS")
+    if not extra_hosts or "*" in extra_hosts:
+        return TransportSecuritySettings(enable_dns_rebinding_protection=False)
+
+    hosts = [*LOCAL_HOSTS, *extra_hosts]
+    if railway_domain := os.getenv("RAILWAY_PUBLIC_DOMAIN", "").strip():
+        hosts.append(railway_domain)
+
     return TransportSecuritySettings(
         enable_dns_rebinding_protection=True,
-        allowed_hosts=_env_list("MCP_ALLOWED_HOSTS"),
+        allowed_hosts=[p for h in dict.fromkeys(hosts) for p in _host_patterns(h)],
         allowed_origins=_env_list("MCP_ALLOWED_ORIGINS"),
     )
 

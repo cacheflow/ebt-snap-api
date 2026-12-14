@@ -27,12 +27,14 @@ def apply_store_filters(
     state: str | None,
     city: str | None,
     zip_code: str | None,
+    county: str | None = None,
     q: str | None = None,
     store_type: str | None,
 ) -> Select[tuple[Store]] | Select[tuple[int]]:
     state = clean(state)
     city = clean(city)
     zip_code = clean(zip_code)
+    county = clean(county)
     store_type = clean(store_type)
     q = clean(q)
 
@@ -42,6 +44,8 @@ def apply_store_filters(
         stmt = stmt.where(Store.city.ilike(f"%{city}%"))
     if zip_code:
         stmt = stmt.where(Store.zip_code == zip_code)
+    if county:
+        stmt = stmt.where(Store.county.ilike(f"%{county}%"))
     if store_type:
         stmt = stmt.where(Store.store_type.ilike(f"%{store_type}%"))
 
