@@ -28,7 +28,7 @@ pip install -r requirements.txt
 ## Running the API
 
 ```bash
-uvicorn app.main:app --reload
+uvicorn main:app --reload
 ```
 
 Once running, visit:
@@ -207,6 +207,62 @@ Supported filters:
 * `zip_code`
 * `store_type`
 * `q`
+
+---
+
+# MCP Server
+
+The same data is exposed as an [MCP](https://modelcontextprotocol.io) server over Streamable HTTP (stateless, JSON responses) at:
+
+```txt
+http://localhost:8000/mcp
+```
+
+Tools are defined in `app/mcp_server.py` with the MCP Python SDK. They call the same query functions as the HTTP routes (`app/queries.py`) directly, return structured output, and are annotated read-only.
+
+| Tool                     | Equivalent route   |
+| ------------------------ | ------------------ |
+| `search_stores`          | `GET /stores`      |
+| `get_store`              | `GET /stores/{id}` |
+| `search_rmp_restaurants` | `GET /rmp`         |
+| `get_rmp_restaurant`     | `GET /rmp/{id}`    |
+
+List tools cap `limit` at 100 (the HTTP API allows 500) to keep results within a model's context.
+
+Connect from Claude Code:
+
+```bash
+claude mcp add --transport http ebt-snap http://localhost:8000/mcp
+```
+
+Or open the MCP Inspector:
+
+```bash
+npx -y @modelcontextprotocol/inspector@2.13.0 --web --transport http --server-url http://127.0.0.1:8000/mcp
+```
+
+**Deploying:** `/mcp` has DNS-rebinding protection and only accepts local `Host` headers by default. Set `MCP_ALLOWED_HOSTS` (comma-separated, e.g. `api.example.com,api.example.com:*`) to your public hostname, or requests get `421 Misdirected Request`.
+
+For example, set these environment variables before starting the server:
+
+```dotenv
+MCP_ALLOWED_HOSTS=ebt-rmp-api-production.up.railway.app
+MCP_ALLOWED_ORIGINS=https://your-client.example.com
+```
+
+Hosts identify the API receiving the request; origins identify the browser page
+making it. Configure them independently. Both accept comma-separated entries
+(with surrounding whitespace ignored). Host entries contain no scheme or path;
+origin entries include `http://` or `https://`, without a path or trailing slash.
+Use exact production origins, including a port only when needed.
+
+Local HTTP origins and loopback hosts are allowed with or without ports. Requests
+without an Origin header are accepted if the Host is allowed. Unlisted Hosts get
+421; unlisted Origins get 403. Restart the server after changing these settings.
+This is MCP transport validation, not CORS configuration; direct cross-origin
+browser clients may also need separately configured CORS middleware.
+
+`mcp` is pinned `<2`: the server uses the 1.x `FastMCP` API.
 
 ---
 
