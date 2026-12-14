@@ -136,7 +136,6 @@ def create_mcp_server() -> FastMCP:
     ) -> StoreListResponse:
         """Search EBT/SNAP-authorized retailers (grocery stores, supermarkets,
         convenience stores, farmers markets, etc.). Filters combine with AND."""
-        print(f"search_stores called with state={state}, city={city}, zip_code={zip_code}, store_type={store_type}, query={query}, limit={limit}, offset={offset}")
         return await _run(
             lambda s: queries.search_stores(
                 s,
