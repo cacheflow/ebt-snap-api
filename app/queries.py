@@ -18,7 +18,7 @@ def search_stores(
     zip_code: str | None = None,
     store_type: str | None = None,
     q: str | None = None,
-    limit: int = 50,
+    limit: int = 25,
     offset: int = 0,
 ) -> StoreListResponse:
     filters = dict(

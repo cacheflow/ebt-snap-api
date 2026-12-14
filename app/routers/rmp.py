@@ -22,8 +22,9 @@ def list_rmp_restaurants(
     city: Annotated[
         str | None, Query(description="City name, e.g. Los Angeles")
     ] = None,
+    county: Annotated[str | None, Query(description="County name, e.g. 'Los Angeles'")] = None,
     zip_code: Annotated[str | None, Query(description="Five-digit ZIP code")] = None,
-    limit: Annotated[int, Query(ge=1, le=500)] = 50,
+    limit: Annotated[int, Query(ge=1, le=500)] = 25,
     q: Annotated[str | None, Query(description="Full-text search query")] = None,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> StoreListResponse:
@@ -33,6 +34,7 @@ def list_rmp_restaurants(
     return queries.search_stores(
         session,
         state=state,
+        county=county,
         city=city,
         zip_code=zip_code,
         store_type=queries.RMP_STORE_TYPE,
