@@ -1,6 +1,3 @@
-Absolutely. Here’s a cleaner README you can drop in.
-
-````md
 # EBT Restaurant Meal Program (RMP) API
 
 A FastAPI backend for searching EBT/SNAP-authorized retailers and Restaurant Meals Program locations stored in Supabase Postgres.
@@ -23,7 +20,7 @@ The API supports filtered store search, pagination, full-text search, and indivi
 python -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
-````
+```
 
 ## Running the API
 
@@ -241,26 +238,18 @@ Or open the MCP Inspector:
 npx -y @modelcontextprotocol/inspector@2.13.0 --web --transport http --server-url http://127.0.0.1:8000/mcp
 ```
 
-**Deploying:** `/mcp` has DNS-rebinding protection and only accepts local `Host` headers by default. Set `MCP_ALLOWED_HOSTS` (comma-separated, e.g. `api.example.com,api.example.com:*`) to your public hostname, or requests get `421 Misdirected Request`.
+**Deploying / connecting from Claude or ChatGPT:** `/mcp` is open to any MCP client by default: Claude, ChatGPT, Claude Code, the MCP Inspector, or a browser-based client, whatever hostname or `Origin` it arrives with. The data is public and read-only with no auth, so DNS-rebinding protection (the SDK's Host/Origin checks) is off unless you turn it on.
 
-For example, set these environment variables before starting the server:
+To lock `/mcp` down to specific hostnames, set `MCP_ALLOWED_HOSTS`:
 
 ```dotenv
-MCP_ALLOWED_HOSTS=ebt-rmp-api-production.up.railway.app
+MCP_ALLOWED_HOSTS=ebt.example.com            # comma-separated, any port
 MCP_ALLOWED_ORIGINS=https://your-client.example.com
 ```
 
-Hosts identify the API receiving the request; origins identify the browser page
-making it. Configure them independently. Both accept comma-separated entries
-(with surrounding whitespace ignored). Host entries contain no scheme or path;
-origin entries include `http://` or `https://`, without a path or trailing slash.
-Use exact production origins, including a port only when needed.
+With it set, only those hosts, `localhost`/`127.0.0.1`/`[::1]`, and `RAILWAY_PUBLIC_DOMAIN` (automatic on Railway) are accepted; others get `421 Misdirected Request`. Browser `Origin`s must be in `MCP_ALLOWED_ORIGINS` (with `https://`, no path or trailing slash) or get 403; requests with no `Origin` header, which includes Claude and ChatGPT connectors, pass. An empty value or `*` leaves it open. Restart the server after changing these. This is MCP transport validation, not CORS; browser clients calling cross-origin may also need CORS middleware.
 
-Local HTTP origins and loopback hosts are allowed with or without ports. Requests
-without an Origin header are accepted if the Host is allowed. Unlisted Hosts get
-421; unlisted Origins get 403. Restart the server after changing these settings.
-This is MCP transport validation, not CORS configuration; direct cross-origin
-browser clients may also need separately configured CORS middleware.
+To connect, use the public `https://<host>/mcp` URL with no authentication: in Claude, Settings → Connectors → Add custom connector; in ChatGPT, enable Developer mode, then add a connector.
 
 `mcp` is pinned `<2`: the server uses the 1.x `FastMCP` API.
 
