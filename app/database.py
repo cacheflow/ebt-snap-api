@@ -29,7 +29,7 @@ def get_ssl_connect_args() -> dict[str, str | None]:
 @lru_cache
 def get_engine() -> Engine:
     settings = get_settings()
-    engine_options = {"pool_pre_ping": True}
+    engine_options = {"pool_pre_ping": True, "hide_parameters": True}
 
     engine_options["poolclass"] = NullPool
     engine_options["connect_args"] = {

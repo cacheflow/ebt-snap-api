@@ -9,6 +9,8 @@ import os
 from typing import Annotated, Callable, TypeVar
 
 import anyio.to_thread
+import logging
+from sqlalchemy.exc import SQLAlchemyError
 from mcp.server.fastmcp import FastMCP
 from mcp.server.fastmcp.exceptions import ToolError
 from mcp.server.transport_security import TransportSecuritySettings
@@ -23,9 +25,17 @@ from app.schemas import StoreListResponse, StoreRead
 T = TypeVar("T")
 
 # All tools only read public data.
-READ_ONLY = ToolAnnotations(
-    readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False
-)
+logger = logging.getLogger(__name__)
+
+
+def _read_only(title: str) -> ToolAnnotations:
+    return ToolAnnotations(
+        title=title,
+        readOnlyHint=True,
+        destructiveHint=False,
+        idempotentHint=True,
+        openWorldHint=False,
+    )
 
 State = Annotated[
     str | None, Field(description="Two-letter US state code, e.g. 'CA'.")
@@ -95,7 +105,15 @@ async def _run(fn: Callable[[Session], T]) -> T:
         with session_scope() as session:
             return fn(session)
 
-    return await anyio.to_thread.run_sync(call)
+    try:
+        return await anyio.to_thread.run_sync(call)
+    except SQLAlchemyError:
+        # The driver's message includes the database host, so don't return it.
+        logger.exception("Database query failed")
+        raise ToolError(
+            "The SNAP retailer database is temporarily unavailable. "
+            "Try again in a minute."
+        ) from None
 
 
 def create_mcp_server() -> FastMCP:
@@ -117,7 +135,7 @@ def create_mcp_server() -> FastMCP:
         transport_security=_transport_security(),
     )
 
-    @mcp.tool(annotations=READ_ONLY)
+    @mcp.tool(title="Search SNAP retailers", annotations=_read_only("Search SNAP retailers"))
     async def search_stores(
         state: State = None,
         city: City = None,
@@ -150,7 +168,10 @@ def create_mcp_server() -> FastMCP:
             )
         )
 
-    @mcp.tool(annotations=READ_ONLY)
+    @mcp.tool(
+        title="Get SNAP retailer", 
+        annotations=_read_only("Get SNAP retailer")
+    )
     async def get_store(record_id: RecordId) -> StoreRead:
         """Get full details for one EBT/SNAP-authorized retailer by record_id
         (from search_stores results)."""
@@ -159,7 +180,10 @@ def create_mcp_server() -> FastMCP:
             raise ToolError(f"No store with record_id {record_id}.")
         return StoreRead.model_validate(store)
 
-    @mcp.tool(annotations=READ_ONLY)
+    @mcp.tool(
+    title="Search Restaurant Meals Program restaurants",
+        annotations=_read_only("Search Restaurant Meals Program restaurants"),
+    )
     async def search_rmp_restaurants(
         state: State = None,
         city: City = None,
@@ -186,7 +210,10 @@ def create_mcp_server() -> FastMCP:
             )
         )
 
-    @mcp.tool(annotations=READ_ONLY)
+    @mcp.tool(
+        title="Get Restaurant Meals Program restaurant",
+        annotations=_read_only("Get Restaurant Meals Program restaurant"),
+    )
     async def get_rmp_restaurant(record_id: RecordId) -> StoreRead:
         """Get full details for one Restaurant Meals Program location by
         record_id (from search_rmp_restaurants results)."""

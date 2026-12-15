@@ -1,4 +1,15 @@
-from scripts.import_stores import clean_row, normalize_header
+import os
+
+import pytest
+from dotenv import load_dotenv
+
+# scripts.import_stores creates its Supabase client at import time, so without
+# credentials the import itself fails. Check .env too, as the script does.
+load_dotenv()
+if not (os.getenv("SUPABASE_URL") and os.getenv("SUPABASE_KEY")):
+    pytest.skip("SUPABASE_URL/SUPABASE_KEY not set", allow_module_level=True)
+
+from scripts.import_stores import clean_row, normalize_header  # noqa: E402
 
 
 def test_normalize_header_handles_source_typos() -> None:

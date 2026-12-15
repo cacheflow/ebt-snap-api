@@ -96,6 +96,8 @@ def client(monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
     # Default config: no MCP_ALLOWED_HOSTS, so /mcp is open to any client.
     monkeypatch.delenv("MCP_ALLOWED_HOSTS", raising=False)
     monkeypatch.delenv("RAILWAY_PUBLIC_DOMAIN", raising=False)
+    # Rate limiting has its own tests.
+    monkeypatch.setenv("RATE_LIMIT_PER_MINUTE", "0")
     with TestClient(create_app(), base_url="http://localhost:8000") as client:
         yield client
 
@@ -126,6 +128,33 @@ def test_lists_tools_with_schemas_and_read_only_hints(mcp: McpClient) -> None:
     assert "store_type" not in tools["search_rmp_restaurants"]["inputSchema"]["properties"]
     assert tools["get_store"]["inputSchema"]["required"] == ["record_id"]
     assert "outputSchema" in tools["get_store"]
+
+
+def test_every_tool_has_title_and_explicit_hints(mcp: McpClient) -> None:
+    # Required by the Claude and ChatGPT directories.
+    tools = mcp.request("tools/list")["result"]["tools"]
+
+    assert {t["name"]: t.get("title") for t in tools} == {
+        "search_stores": "Search SNAP retailers",
+        "get_store": "Get SNAP retailer",
+        "search_rmp_restaurants": "Search Restaurant Meals Program restaurants",
+        "get_rmp_restaurant": "Get Restaurant Meals Program restaurant",
+    }
+    for tool in tools:
+        assert tool["annotations"] == {
+            "title": tool["title"],
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        }
+
+
+def test_city_description_is_well_formed(mcp: McpClient) -> None:
+    tools = {t["name"]: t for t in mcp.request("tools/list")["result"]["tools"]}
+    for name in ("search_stores", "search_rmp_restaurants"):
+        city = tools[name]["inputSchema"]["properties"]["city"]
+        assert city["description"] == "City name, e.g. 'Glendale'"
 
 
 def test_search_stores_applies_filters(mcp: McpClient) -> None:
@@ -162,6 +191,37 @@ def test_get_rmp_restaurant_reports_non_rmp_as_tool_error(mcp: McpClient) -> Non
 
     assert result["isError"] is True
     assert "200" in result["content"][0]["text"]
+
+
+@pytest.mark.parametrize(
+    ("tool", "arguments"),
+    [
+        ("search_stores", {"city": "Glendale"}),
+        ("get_store", {"record_id": 200}),
+        ("search_rmp_restaurants", {"city": "Glendale"}),
+        ("get_rmp_restaurant", {"record_id": 100}),
+    ],
+)
+def test_database_errors_do_not_reach_the_client(
+    mcp: McpClient,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    tool: str,
+    arguments: dict[str, Any],
+) -> None:
+    # Nothing listens on port 1, so this is a real driver connection error.
+    broken = create_engine("postgresql+psycopg://dbuser:secretpw@127.0.0.1:1/db")
+    monkeypatch.setattr(database, "get_engine", lambda: broken)
+
+    result = mcp.call_tool(tool, arguments)
+
+    assert result["isError"] is True
+    text = result["content"][0]["text"]
+    assert "temporarily unavailable" in text
+    for detail in ("127.0.0.1", "dbuser", "psycopg", "sqlalche"):
+        assert detail not in text
+    # The cause is still there for whoever runs the server.
+    assert "127.0.0.1" in caplog.text
 
 
 def test_invalid_arguments_are_rejected(mcp: McpClient) -> None:
