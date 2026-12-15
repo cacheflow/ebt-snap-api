@@ -1,4 +1,5 @@
-# EBT Restaurant Meal Program (RMP) API
+# EBT API
+![EBT API](public/ebt-banner.svg)
 
 A FastAPI backend for searching EBT/SNAP-authorized retailers and Restaurant Meals Program locations stored in Supabase Postgres.
 
