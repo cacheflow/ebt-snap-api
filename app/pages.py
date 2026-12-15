@@ -9,7 +9,7 @@ from html import escape
 from fastapi import APIRouter
 from fastapi.responses import HTMLResponse
 
-MCP_URL = "https://snapapi.com/mcp"
+MCP_URL = "https://ebtapi.com/mcp"
 REPO_URL = "https://github.com/cacheflow/ebt-snap-api"
 PRIVACY_EFFECTIVE_DATE = "December 15, 2026"
 
