@@ -7,6 +7,10 @@ from app.mcp_server import create_mcp_server
 from app.routers.rmp import router as rmp_router
 from app.routers.stores import router as stores_router
 
+from app.access_log import redact_access_log
+from app.pages import router as pages_router
+from app.rate_limit import RateLimit, RateLimitMiddleware
+
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings(database_url="")
@@ -24,9 +28,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         version=settings.app_version,
         lifespan=lifespan,
     )
+    redact_access_log()
+    # Middleware wraps the whole app, so this covers the /mcp mount too.
+    if (rate_limit := RateLimit.from_env()).enabled:
+        app.add_middleware(RateLimitMiddleware, limit=rate_limit)
+
     app.include_router(stores_router)
     app.include_router(rmp_router)
-
+    app.include_router(pages_router)
+    
     @app.get("/")
     def root() -> dict[str, str]:
         return {"message": "EBT API running"}
