@@ -8,7 +8,7 @@ from app.routers.rmp import router as rmp_router
 from app.routers.stores import router as stores_router
 
 from app.access_log import redact_access_log
-from app.pages import router as pages_router
+f
 from app.rate_limit import RateLimit, RateLimitMiddleware
 
 

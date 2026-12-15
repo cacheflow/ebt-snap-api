@@ -21,7 +21,7 @@ def test_home_page(client: TestClient) -> None:
 
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("text/html")
-    assert "https://snapapi.com/mcp" in response.text
+    assert "https://ebtapi.com/mcp" in response.text
     for href in ("/privacy", "/docs", "https://github.com/cacheflow/ebt-snap-api"):
         assert f'href="{href}"' in response.text
 
