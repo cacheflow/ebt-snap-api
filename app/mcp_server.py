@@ -21,12 +21,14 @@ from sqlalchemy.orm import Session
 from app import queries
 from app.database import session_scope
 from app.schemas import StoreListResponse, StoreRead
+from app.utils.clamp import clamp
 
 T = TypeVar("T")
 
 # All tools only read public data.
 logger = logging.getLogger(__name__)
-
+DEFAULT_LIMIT = 25
+MAX_LIMIT = 100
 
 def _read_only(title: str) -> ToolAnnotations:
     return ToolAnnotations(
@@ -150,7 +152,7 @@ def create_mcp_server() -> FastMCP:
             ),
         ] = None,
         query: Query = None,
-        limit: Limit = 25,
+        limit: Limit = DEFAULT_LIMIT,
         offset: Offset = 0,
     ) -> StoreListResponse:
         """Search EBT/SNAP-authorized retailers (grocery stores, supermarkets,
@@ -164,7 +166,65 @@ def create_mcp_server() -> FastMCP:
                 county=county,
                 store_type=store_type,
                 q=query,
-                limit=limit,
+                limit=clamp(DEFAULT_LIMIT, limit, MAX_LIMIT),
+                offset=offset,
+            )
+        )
+
+    @mcp.tool(
+        title="Search Restaurant Meals Program restaurants",
+        annotations=_read_only("Search Restaurant Meals Program restaurants"),
+    )
+    async def search_rmp_restaurants(
+        state: State = None,
+        city: City = None,
+        zip_code: ZipCode = None,
+        county: County = None,
+        query: Query = None,
+        limit: Limit = DEFAULT_LIMIT,
+        offset: Offset = 0,
+    ) -> StoreListResponse:
+        """Search Restaurant Meals Program (RMP) locations: restaurants where
+        eligible SNAP recipients (e.g. elderly, disabled, or homeless) can buy
+        prepared meals with EBT. Filters combine with AND."""
+        return await _run(
+            lambda s: queries.search_stores(
+                s,
+                state=state,
+                city=city,
+                zip_code=zip_code,
+                county=county,
+                store_type=queries.RMP_STORE_TYPE,
+                q=query,
+                limit=clamp(DEFAULT_LIMIT, limit, MAX_LIMIT),
+                offset=offset,
+            )
+        )
+    @mcp.tool(
+        title="Search convenience stores",
+        annotations=_read_only("Search convenience stores"),
+    )
+    async def search_convenience_stores(
+        state: State = None,
+        city: City = None,
+        zip_code: ZipCode = None,
+        county: County = None,
+        query: Query = None,
+        limit: Limit = DEFAULT_LIMIT,
+        offset: Offset = 0,
+    ) -> StoreListResponse:
+        """Search convenience stores where eligible SNAP recipients can buy
+        EBT-eligible items. Filters combine with AND."""
+        return await _run(
+            lambda s: queries.search_stores(
+                s,
+                state=state,
+                city=city,
+                zip_code=zip_code,
+                county=county,
+                store_type=queries.CONVENIENCE_STORE_TYPE,
+                q=query,
+                limit=clamp(DEFAULT_LIMIT, limit, MAX_LIMIT),
                 offset=offset,
             )
         )
@@ -181,22 +241,24 @@ def create_mcp_server() -> FastMCP:
             raise ToolError(f"No store with record_id {record_id}.")
         return StoreRead.model_validate(store)
 
+
+
     @mcp.tool(
-    title="Search Restaurant Meals Program restaurants",
-        annotations=_read_only("Search Restaurant Meals Program restaurants"),
+        title="Search grocery stores",
+        annotations=_read_only("Search grocery stores"),
     )
-    async def search_rmp_restaurants(
+
+    async def search_grocery_stores(
         state: State = None,
         city: City = None,
         zip_code: ZipCode = None,
         county: County = None,
         query: Query = None,
-        limit: Limit = 25,
+        limit: Limit = DEFAULT_LIMIT,
         offset: Offset = 0,
     ) -> StoreListResponse:
-        """Search Restaurant Meals Program (RMP) locations: restaurants where
-        eligible SNAP recipients (e.g. elderly, disabled, or homeless) can buy
-        prepared meals with EBT. Filters combine with AND."""
+        """Search grocery stores where eligible SNAP recipients can buy
+        EBT-eligible items. Filters combine with AND."""
         return await _run(
             lambda s: queries.search_stores(
                 s,
@@ -204,17 +266,19 @@ def create_mcp_server() -> FastMCP:
                 city=city,
                 zip_code=zip_code,
                 county=county,
-                store_type=queries.RMP_STORE_TYPE,
+                store_type=[queries.GROCERY_STORE_TYPE, queries.SUPER_STORE_TYPE, queries.SUPER_MARKET_TYPE],
                 q=query,
-                limit=limit,
+                limit=clamp(DEFAULT_LIMIT, limit, MAX_LIMIT),
                 offset=offset,
             )
         )
+
 
     @mcp.tool(
         title="Get Restaurant Meals Program restaurant",
         annotations=_read_only("Get Restaurant Meals Program restaurant"),
     )
+
     async def get_rmp_restaurant(record_id: RecordId) -> StoreRead:
         """Get full details for one Restaurant Meals Program location by
         record_id (from search_rmp_restaurants results)."""

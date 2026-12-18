@@ -20,7 +20,9 @@ def list_stores(
     city: Annotated[
         str | None, Query(description="City name, e.g. Los Angeles")
     ] = None,
-    county: Annotated[str | None, Query(description="County name, e.g. 'Los Angeles'")] = None,
+    county: Annotated[
+        str | None, Query(description="County name, e.g. 'Los Angeles'")
+    ] = None,
     zip_code: Annotated[str | None, Query(description="Five-digit ZIP code")] = None,
     store_type: Annotated[str | None, Query(description="USDA store type")] = None,
     limit: Annotated[int, Query(ge=1, le=500)] = 25,

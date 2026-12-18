@@ -11,9 +11,7 @@ from app.schemas import StoreListResponse, StoreRead
 router = APIRouter(prefix="/rmp", tags=["rmp"])
 
 
-@router.get(
-    "", response_model=StoreListResponse, operation_id="list_rmp_restaurants"
-)
+@router.get("", response_model=StoreListResponse, operation_id="list_rmp_restaurants")
 def list_rmp_restaurants(
     session: Annotated[Session, Depends(get_session)],
     state: Annotated[
@@ -22,7 +20,9 @@ def list_rmp_restaurants(
     city: Annotated[
         str | None, Query(description="City name, e.g. Los Angeles")
     ] = None,
-    county: Annotated[str | None, Query(description="County name, e.g. 'Los Angeles'")] = None,
+    county: Annotated[
+        str | None, Query(description="County name, e.g. 'Los Angeles'")
+    ] = None,
     zip_code: Annotated[str | None, Query(description="Five-digit ZIP code")] = None,
     limit: Annotated[int, Query(ge=1, le=500)] = 25,
     q: Annotated[str | None, Query(description="Full-text search query")] = None,
@@ -44,9 +44,7 @@ def list_rmp_restaurants(
     )
 
 
-@router.get(
-    "/{record_id}", response_model=StoreRead, operation_id="get_rmp_restaurant"
-)
+@router.get("/{record_id}", response_model=StoreRead, operation_id="get_rmp_restaurant")
 def get_restaurant(
     record_id: int, session: Annotated[Session, Depends(get_session)]
 ) -> Store:

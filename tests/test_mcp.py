@@ -47,7 +47,11 @@ class McpClient:
         assert "result" in init, init
 
     def request(self, method: str, params: dict[str, Any] | None = None) -> dict:
-        payload: dict[str, Any] = {"jsonrpc": "2.0", "id": self._next_id, "method": method}
+        payload: dict[str, Any] = {
+            "jsonrpc": "2.0",
+            "id": self._next_id,
+            "method": method,
+        }
         if params is not None:
             payload["params"] = params
         self._next_id += 1
@@ -86,7 +90,15 @@ def client(monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
         session.add_all(
             [
                 make_store(1, 100, "Taco Spot", RMP),
-                make_store(2, 101, "Burger Hut", RMP, state="NY", city="Albany", county="Albany"),
+                make_store(
+                    2,
+                    101,
+                    "Burger Hut",
+                    RMP,
+                    state="NY",
+                    city="Albany",
+                    county="Albany",
+                ),
                 make_store(3, 200, "Big Market", "Supermarket"),
             ]
         )
@@ -120,12 +132,21 @@ def test_lists_tools_with_schemas_and_read_only_hints(mcp: McpClient) -> None:
     assert all(t["description"] for t in tools.values())
 
     search = tools["search_stores"]["inputSchema"]
-    assert {"state", "city", "zip_code", "county", "store_type", "query", "limit", "offset"} == set(
-        search["properties"]
-    )
+    assert {
+        "state",
+        "city",
+        "zip_code",
+        "county",
+        "store_type",
+        "query",
+        "limit",
+        "offset",
+    } == set(search["properties"])
     assert search["properties"]["limit"]["maximum"] == 100
     # RMP search can't be widened to other store types.
-    assert "store_type" not in tools["search_rmp_restaurants"]["inputSchema"]["properties"]
+    assert (
+        "store_type" not in tools["search_rmp_restaurants"]["inputSchema"]["properties"]
+    )
     assert tools["get_store"]["inputSchema"]["required"] == ["record_id"]
     assert "outputSchema" in tools["get_store"]
 
@@ -278,7 +299,13 @@ def locked(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> Iterator[Test
 
 @pytest.mark.parametrize(
     "host",
-    ["a.example.com", "b.example.com:443", "ebt.up.railway.app", "localhost", "127.0.0.1:9999"],
+    [
+        "a.example.com",
+        "b.example.com:443",
+        "ebt.up.railway.app",
+        "localhost",
+        "127.0.0.1:9999",
+    ],
 )
 def test_locked_down_allows_listed_hosts(locked: TestClient, host: str) -> None:
     assert _tools_list_status(locked, host) == 200
@@ -290,7 +317,9 @@ def test_locked_down_rejects_unlisted_host(locked: TestClient) -> None:
 
 def test_locked_down_checks_origin(locked: TestClient) -> None:
     assert _tools_list_status(locked, "a.example.com", "https://claude.ai") == 200
-    assert _tools_list_status(locked, "a.example.com", "https://evil.example.com") == 403
+    assert (
+        _tools_list_status(locked, "a.example.com", "https://evil.example.com") == 403
+    )
 
 
 def test_search_stores_filters_by_county(mcp: McpClient) -> None:
