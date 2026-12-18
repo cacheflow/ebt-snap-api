@@ -250,7 +250,19 @@ MCP_ALLOWED_ORIGINS=https://your-client.example.com
 
 With it set, only those hosts, `localhost`/`127.0.0.1`/`[::1]`, and `RAILWAY_PUBLIC_DOMAIN` (automatic on Railway) are accepted; others get `421 Misdirected Request`. Browser `Origin`s must be in `MCP_ALLOWED_ORIGINS` (with `https://`, no path or trailing slash) or get 403; requests with no `Origin` header, which includes Claude and ChatGPT connectors, pass. An empty value or `*` leaves it open. Restart the server after changing these. This is MCP transport validation, not CORS; browser clients calling cross-origin may also need CORS middleware.
 
-To connect, use the public `https://<host>/mcp` URL with no authentication: in Claude, Settings → Connectors → Add custom connector; in ChatGPT, enable Developer mode, then add a connector.
+To connect, use the public `https://ebtapi.com/mcp` URL with no authentication:
+- **Claude (Web / Desktop):** Settings → Connectors → Add custom connector → paste `https://ebtapi.com/mcp` (no auth).
+- **Claude Code:** `claude mcp add --transport http ebt-snap https://ebtapi.com/mcp`
+- **ChatGPT (MCP Connector / Apps):** Enable Developer mode → Add connector → paste `https://ebtapi.com/mcp` (No authentication).
+- **ChatGPT (Custom GPT Action):** Import `https://ebtapi.com/openapi.json` (Authentication: None; Privacy policy: `https://ebtapi.com/privacy`).
+
+Optional deployment env vars for directory listings:
+
+```dotenv
+PUBLIC_BASE_URL=https://ebtapi.com           # OpenAPI servers[0].url (default: https://ebtapi.com)
+CONTACT_EMAIL=you@example.com                # Displayed on /privacy
+OPENAI_APPS_CHALLENGE=<challenge-token>      # Served at /.well-known/openai-apps-challenge
+```
 
 `mcp` is pinned `<2`: the server uses the 1.x `FastMCP` API.
 
@@ -287,10 +299,12 @@ It can support:
 * Internal civic data tools
 * Search interfaces for SNAP-authorized retailers
 
-```
-
-One tiny note: your `GET /stores/{record_id}` route looks up by `Store.record_id`, not database `id`. That’s good, but the README should keep saying `record_id` clearly so future-you doesn’t curse present-you.
-```
-
 # Live Site
-The site can be accessed at https://ebt-rmp-api-production.up.railway.app/stores
+
+- Home: https://ebtapi.com
+- MCP endpoint: https://ebtapi.com/mcp
+- OpenAPI schema: https://ebtapi.com/openapi.json
+- Interactive REST docs: https://ebtapi.com/docs
+- Privacy policy: https://ebtapi.com/privacy
+
+Independent third-party project using public USDA SNAP retailer data; not affiliated with or endorsed by the USDA.
