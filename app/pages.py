@@ -6,8 +6,8 @@ Self-contained (inline CSS, no external assets, no scripts, no cookies).
 import os
 from html import escape
 
-from fastapi import APIRouter
-from fastapi.responses import HTMLResponse
+from fastapi import APIRouter, HTTPException
+from fastapi.responses import HTMLResponse, PlainTextResponse
 
 MCP_URL = "https://ebtapi.com/mcp"
 REPO_URL = "https://github.com/cacheflow/ebt-snap-api"
@@ -141,7 +141,7 @@ def _privacy() -> str:
 <p class="muted">Effective {PRIVACY_EFFECTIVE_DATE}</p>
 
 <p>This policy covers the SNAP API website, REST API, and MCP connector at
-snapapi.com.</p>
+ebtapi.com.</p>
 
 <h2>What we don’t do</h2>
 <p>SNAP API has no accounts, sets no cookies, and does no analytics, advertising,
@@ -205,3 +205,15 @@ def home() -> str:
 @router.api_route("/privacy", methods=["GET", "HEAD"])
 def privacy() -> str:
     return _privacy()
+
+
+@router.api_route(
+    "/.well-known/openai-apps-challenge",
+    methods=["GET", "HEAD"],
+    response_class=PlainTextResponse,
+)
+def openai_apps_challenge() -> PlainTextResponse:
+    token = os.getenv("OPENAI_APPS_CHALLENGE", "").strip()
+    if not token:
+        raise HTTPException(status_code=404, detail="Not found")
+    return PlainTextResponse(token)

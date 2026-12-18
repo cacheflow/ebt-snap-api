@@ -1,20 +1,26 @@
 from contextlib import asynccontextmanager
+import os
 
 from fastapi import FastAPI
 
+from app.access_log import redact_access_log
 from app.config import Settings
 from app.mcp_server import create_mcp_server
+from app.pages import router as pages_router
+from app.rate_limit import RateLimit, RateLimitMiddleware
 from app.routers.rmp import router as rmp_router
 from app.routers.stores import router as stores_router
 
-from app.access_log import redact_access_log
-f
-from app.rate_limit import RateLimit, RateLimitMiddleware
+DEFAULT_PUBLIC_BASE_URL = "https://ebtapi.com"
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings(database_url="")
     mcp = create_mcp_server()
+    public_base_url = (
+        os.getenv("PUBLIC_BASE_URL", DEFAULT_PUBLIC_BASE_URL).strip().rstrip("/")
+        or DEFAULT_PUBLIC_BASE_URL
+    )
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -24,8 +30,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(
         title=settings.app_name,
-        description="API for querying USDA EBT-authorized retailers.",
+        description=(
+            "API for querying public USDA EBT/SNAP-authorized retailers and "
+            "Restaurant Meals Program locations. Independent third-party project; "
+            "not affiliated with or endorsed by the USDA."
+        ),
         version=settings.app_version,
+        servers=[{"url": public_base_url, "description": "Production"}],
         lifespan=lifespan,
     )
     redact_access_log()
@@ -36,12 +47,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(stores_router)
     app.include_router(rmp_router)
     app.include_router(pages_router)
-    
-    @app.get("/")
-    def root() -> dict[str, str]:
-        return {"message": "EBT API running"}
 
-    @app.get("/health")
+    @app.get("/health", include_in_schema=False)
     def health() -> dict[str, str]:
         return {"status": "ok"}
 

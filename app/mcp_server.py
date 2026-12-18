@@ -120,8 +120,9 @@ def create_mcp_server() -> FastMCP:
     mcp = FastMCP(
         "EBT SNAP API",
         instructions=(
-            "Look up USDA EBT/SNAP-authorized retailers and Restaurant Meals "
-            "Program (RMP) locations in the US. Use the RMP tools when the user "
+            "Look up public USDA EBT/SNAP-authorized retailers and Restaurant Meals "
+            "Program (RMP) locations in the US. Independent third-party tool; not "
+            "affiliated with or endorsed by the USDA. Use the RMP tools when the user "
             "wants a prepared/restaurant meal paid with EBT; use the store tools "
             "for groceries and all other retailers. List tools return `total`, "
             "so page with `offset` if total > limit."

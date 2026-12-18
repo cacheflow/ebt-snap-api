@@ -31,6 +31,8 @@ def test_privacy_page(client: TestClient) -> None:
 
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("text/html")
+    assert "ebtapi.com" in response.text
+    assert "snapapi.com" not in response.text
     assert re.search(r"Effective \w+ \d+, \d{4}", response.text)
     for processor in ("Cloudflare", "Railway", "Supabase"):
         assert processor in response.text
@@ -63,3 +65,38 @@ def test_pages_do_not_shadow_the_mcp_mount(client: TestClient) -> None:
     )
     assert response.status_code == 200
     assert len(response.json()["result"]["tools"]) == 4
+
+
+def test_openai_domain_challenge(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("OPENAI_APPS_CHALLENGE", raising=False)
+    assert client.get("/.well-known/openai-apps-challenge").status_code == 404
+
+    monkeypatch.setenv("OPENAI_APPS_CHALLENGE", "verify-token-123")
+    response = client.get("/.well-known/openai-apps-challenge")
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/plain")
+    assert response.text == "verify-token-123"
+
+
+def test_openapi_schema_is_ready_for_chatgpt_actions(client: TestClient) -> None:
+    response = client.get("/openapi.json")
+    assert response.status_code == 200
+    spec = response.json()
+
+    assert spec["servers"][0]["url"] == "https://ebtapi.com"
+    assert "/health" not in spec["paths"]
+    assert "/" not in spec["paths"]
+    operation_ids = {
+        op["operationId"]
+        for path_item in spec["paths"].values()
+        for op in path_item.values()
+        if isinstance(op, dict) and "operationId" in op
+    }
+    assert operation_ids == {
+        "list_stores",
+        "get_store",
+        "list_rmp_restaurants",
+        "get_rmp_restaurant",
+    }
