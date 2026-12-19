@@ -10,7 +10,6 @@ from typing import Annotated, Callable, TypeVar
 
 import anyio.to_thread
 import logging
-import pdb
 from sqlalchemy.exc import SQLAlchemyError
 from mcp.server.fastmcp import FastMCP
 from mcp.server.fastmcp.exceptions import ToolError
@@ -158,7 +157,7 @@ def create_mcp_server() -> FastMCP:
         offset: Offset = 0,
     ) -> StoreListResponse:
         """Search EBT/SNAP-authorized retailers (grocery stores, supermarkets,
-        convenience stores, farmers markets, etc.). Filters combine with AND."""
+             stores, farmers markets, etc.). Filters combine with AND."""
         try:
             return await _run(
                 lambda s: queries.search_stores(
