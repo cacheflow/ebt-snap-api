@@ -218,12 +218,16 @@ http://localhost:8000/mcp
 
 Tools are defined in `app/mcp_server.py` with the MCP Python SDK. They call the same query functions as the HTTP routes (`app/queries.py`) directly, return structured output, and are annotated read-only.
 
-| Tool                     | Equivalent route   |
-| ------------------------ | ------------------ |
-| `search_stores`          | `GET /stores`      |
-| `get_store`              | `GET /stores/{id}` |
-| `search_rmp_restaurants` | `GET /rmp`         |
-| `get_rmp_restaurant`     | `GET /rmp/{id}`    |
+| Tool                        | Purpose                                                           |
+| --------------------------- | ----------------------------------------------------------------- |
+| `search_stores`             | Search all SNAP-authorized retailers (`GET /stores`)              |
+| `search_grocery_stores`     | Search grocery stores, supermarkets, and super stores             |
+| `search_convenience_stores` | Search SNAP-authorized convenience stores                         |
+| `get_store`                 | Get one retailer by USDA `record_id` (`GET /stores/{id}`)         |
+| `search_rmp_restaurants`    | Search Restaurant Meals Program (RMP) locations (`GET /rmp`)      |
+| `get_rmp_restaurant`        | Get one RMP location by USDA `record_id` (`GET /rmp/{id}`)        |
+| `list_states`               | List states with SNAP or RMP coverage (`rmp_only=True`) and counts |
+| `list_rmp_counties`         | List RMP-participating counties in a state with location counts   |
 
 List tools cap `limit` at 100 (the HTTP API allows 500) to keep results within a model's context.
 

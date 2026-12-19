@@ -27,3 +27,27 @@ class StoreListResponse(BaseModel):
     limit: int
     offset: int
     items: list[StoreRead]
+
+
+class StateRead(BaseModel):
+    state: str
+    name: str
+    store_count: int
+
+
+class StateListResponse(BaseModel):
+    total: int
+    items: list[StateRead]
+
+
+class CountyRead(BaseModel):
+    county: str
+    state: str
+    store_count: int
+
+
+class CountyListResponse(BaseModel):
+    state: str
+    state_name: str
+    total: int
+    items: list[CountyRead]
