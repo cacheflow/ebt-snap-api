@@ -64,7 +64,7 @@ def test_pages_do_not_shadow_the_mcp_mount(client: TestClient) -> None:
         follow_redirects=False,
     )
     assert response.status_code == 200
-    assert len(response.json()["result"]["tools"]) == 6
+    assert len(response.json()["result"]["tools"]) == 8
 
 
 def test_openai_domain_challenge(

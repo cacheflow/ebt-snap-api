@@ -20,7 +20,12 @@ from sqlalchemy.orm import Session
 
 from app import queries
 from app.database import session_scope
-from app.schemas import StoreListResponse, StoreRead
+from app.schemas import (
+    CountyListResponse,
+    StateListResponse,
+    StoreListResponse,
+    StoreRead,
+)
 from app.utils.clamp import clamp
 
 T = TypeVar("T")
@@ -126,9 +131,11 @@ def create_mcp_server() -> FastMCP:
             "Look up public USDA EBT/SNAP-authorized retailers and Restaurant Meals "
             "Program (RMP) locations in the US. Independent third-party tool; not "
             "affiliated with or endorsed by the USDA. Use the RMP tools when the user "
-            "wants a prepared/restaurant meal paid with EBT; use the store tools "
-            "for groceries and all other retailers. List tools return `total`, "
-            "so page with `offset` if total > limit."
+            "wants a prepared/restaurant meal paid with EBT, or `list_states` with "
+            "`rmp_only=True` and `list_rmp_counties` to check where RMP is available; "
+            "use the store tools for groceries, convenience stores, and other "
+            "retailers. Search tools return `total`, so page with `offset` if "
+            "total > limit."
         ),
         # Read-only, no server-initiated messages: no need for sessions, and
         # plain JSON responses are simpler for clients and load balancers.
@@ -157,7 +164,7 @@ def create_mcp_server() -> FastMCP:
         offset: Offset = 0,
     ) -> StoreListResponse:
         """Search EBT/SNAP-authorized retailers (grocery stores, supermarkets,
-             stores, farmers markets, etc.). Filters combine with AND."""
+        convenience stores, farmers markets, etc.). Filters combine with AND."""
         try:
             return await _run(
                 lambda s: queries.search_stores(
@@ -323,7 +330,7 @@ def create_mcp_server() -> FastMCP:
         """Get full details for one Restaurant Meals Program location by
         record_id (from search_rmp_restaurants results)."""
         try:
-            def _fetch(s: Session) -> StoreRead | None:
+            def _fetch(s: Session) -> StoreRead:
                 store = queries.get_store(
                     s, record_id, store_type=queries.RMP_STORE_TYPE
                 )
@@ -331,10 +338,9 @@ def create_mcp_server() -> FastMCP:
                     raise ToolError(
                         f"No Restaurant Meals Program location with record_id {record_id}."
                     )
-                return StoreRead.model_validate(store) if store is not None else None
+                return StoreRead.model_validate(store)
 
-            result = await _run(_fetch)
-            return result
+            return await _run(_fetch)
         except ToolError:
             raise
         except Exception:
@@ -343,6 +349,57 @@ def create_mcp_server() -> FastMCP:
             )
             raise ToolError(
                 f"Unexpected error getting Restaurant Meals Program location with record_id {record_id}."
+            ) from None
+
+    @mcp.tool(
+        title="List states with SNAP or RMP coverage",
+        annotations=_read_only("List states with SNAP or RMP coverage"),
+    )
+    async def list_states(
+        rmp_only: Annotated[
+            bool,
+            Field(
+                description="If true, return only states with Restaurant Meals "
+                "Program (RMP) locations."
+            ),
+        ] = False,
+    ) -> StateListResponse:
+        """List US states and territories in the USDA SNAP dataset with retailer
+        counts. Set rmp_only=True to see which states participate in the
+        Restaurant Meals Program (RMP)."""
+        try:
+            return await _run(lambda s: queries.list_states(s, rmp_only=rmp_only))
+        except ToolError:
+            raise
+        except Exception:
+            logger.exception("Error listing states")
+            raise ToolError("Unexpected error listing states.") from None
+
+    @mcp.tool(
+        title="List Restaurant Meals Program counties",
+        annotations=_read_only("List Restaurant Meals Program counties"),
+    )
+    async def list_rmp_counties(
+        state: Annotated[
+            str,
+            Field(
+                min_length=2,
+                max_length=2,
+                description="Two-letter US state code, e.g. 'CA'.",
+            ),
+        ],
+    ) -> CountyListResponse:
+        """List counties in a state that have Restaurant Meals Program (RMP)
+        locations, with location counts. Returns an empty list if the state does
+        not participate in RMP."""
+        try:
+            return await _run(lambda s: queries.list_rmp_counties(s, state=state))
+        except ToolError:
+            raise
+        except Exception:
+            logger.exception("Error listing RMP counties for state %s", state)
+            raise ToolError(
+                f"Unexpected error listing RMP counties for state {state}."
             ) from None
 
     return mcp

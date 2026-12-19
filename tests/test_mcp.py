@@ -31,6 +31,8 @@ TOOL_NAMES = {
     "get_rmp_restaurant",
     "search_convenience_stores",
     "search_grocery_stores",
+    "list_states",
+    "list_rmp_counties",
 }
 
 
@@ -164,6 +166,8 @@ def test_every_tool_has_title_and_explicit_hints(mcp: McpClient) -> None:
         "get_rmp_restaurant": "Get Restaurant Meals Program restaurant",
         "search_convenience_stores": "Search convenience stores",
         "search_grocery_stores": "Search grocery stores",
+        "list_states": "List states with SNAP or RMP coverage",
+        "list_rmp_counties": "List Restaurant Meals Program counties",
     }
     for tool in tools:
         assert tool["annotations"] == {
@@ -218,6 +222,58 @@ def test_get_rmp_restaurant_reports_non_rmp_as_tool_error(mcp: McpClient) -> Non
     assert "200" in result["content"][0]["text"]
 
 
+def test_list_states_returns_all_states_with_counts(mcp: McpClient) -> None:
+    body = structured(mcp.call_tool("list_states", {}))
+
+    assert body == {
+        "total": 2,
+        "items": [
+            {"state": "CA", "name": "California", "store_count": 2},
+            {"state": "NY", "name": "New York", "store_count": 1},
+        ],
+    }
+
+
+def test_list_states_rmp_only_filters_to_rmp_locations(mcp: McpClient) -> None:
+    body = structured(mcp.call_tool("list_states", {"rmp_only": True}))
+
+    assert body == {
+        "total": 2,
+        "items": [
+            {"state": "CA", "name": "California", "store_count": 1},
+            {"state": "NY", "name": "New York", "store_count": 1},
+        ],
+    }
+
+
+def test_list_rmp_counties_returns_participating_counties(mcp: McpClient) -> None:
+    body = structured(mcp.call_tool("list_rmp_counties", {"state": "ca"}))
+
+    assert body == {
+        "state": "CA",
+        "state_name": "California",
+        "total": 1,
+        "items": [{"county": "Los Angeles", "state": "CA", "store_count": 1}],
+    }
+
+
+def test_list_rmp_counties_returns_empty_for_non_rmp_state(mcp: McpClient) -> None:
+    body = structured(mcp.call_tool("list_rmp_counties", {"state": "MS"}))
+
+    assert body == {
+        "state": "MS",
+        "state_name": "Mississippi",
+        "total": 0,
+        "items": [],
+    }
+
+
+def test_list_rmp_counties_rejects_full_state_name(mcp: McpClient) -> None:
+    result = mcp.call_tool("list_rmp_counties", {"state": "California"})
+
+    assert result["isError"] is True
+
+
 @pytest.mark.parametrize(
     ("tool", "arguments"),
     [
@@ -225,6 +281,8 @@ def test_get_rmp_restaurant_reports_non_rmp_as_tool_error(mcp: McpClient) -> Non
         ("get_store", {"record_id": 200}),
         ("search_rmp_restaurants", {"city": "Glendale"}),
         ("get_rmp_restaurant", {"record_id": 100}),
+        ("list_states", {}),
+        ("list_rmp_counties", {"state": "CA"}),
     ],
 )
 def test_database_errors_do_not_reach_the_client(
