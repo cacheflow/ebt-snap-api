@@ -1,13 +1,19 @@
 """Store queries shared by the HTTP routes and the MCP tools."""
 
+from collections.abc import Sequence
+
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
-import json
+
 from app.models import Store
 from app.routers.utils import apply_store_filters
 from app.schemas import StoreListResponse
 
-RMP_STORE_TYPE = "Restaurant Meals Program"
+RMP_STORE_TYPE = "restaurant_meals_program"
+CONVENIENCE_STORE_TYPE = "convenience_store"
+GROCERY_STORE_TYPE = "grocery_store"
+SUPER_STORE_TYPE = "super_store"
+SUPER_MARKET_TYPE = "supermarket"
 
 
 def search_stores(
@@ -17,7 +23,7 @@ def search_stores(
     city: str | None = None,
     zip_code: str | None = None,
     county: str | None = None,
-    store_type: str | None = None,
+    store_type: str | Sequence[str] | None = None,
     q: str | None = None,
     limit: int = 25,
     offset: int = 0,

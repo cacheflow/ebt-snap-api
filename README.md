@@ -308,3 +308,43 @@ It can support:
 - Privacy policy: https://ebtapi.com/privacy
 
 Independent third-party project using public USDA SNAP retailer data; not affiliated with or endorsed by the USDA.
+## Releases
+
+[Release Please](https://github.com/googleapis/release-please-action) runs on pushes to
+`main` and can also be started manually from the **Release** workflow on `main`.
+It collects Conventional Commits into a release PR that updates `pyproject.toml`,
+the application's version in `uv.lock`, `Settings.app_version`, and `CHANGELOG.md`.
+Merge that PR when ready: the next workflow run creates a `vX.Y.Z` tag and GitHub
+release with the changelog notes. The workflow does not merge its own PRs.
+
+| Commit example | Version change |
+| --- | --- |
+| `fix(stores): handle missing coordinates` | Patch: `0.1.0` → `0.1.1` |
+| `feat(mcp): add retailer search` | Minor: `0.1.0` → `0.2.0` |
+| `feat(api)!: change the store response format` | Major: `0.1.0` → `1.0.0` |
+
+A `BREAKING CHANGE:` footer also signals a major release. Multiple changes are
+combined into one release using the largest applicable bump. Ordinary `chore:`,
+`test:`, and `ci:` changes do not trigger releases by themselves. Use the colon
+and space after the type/scope: `fix(api): description`, not `fix(api) description`.
+When squash-merging, use a Conventional Commit PR title because it becomes the
+commit message on `main`.
+
+The starting version is `0.1.0`. The configured bootstrap commit marks the end of
+existing history, so the first release considers only commits after that point.
+The bootstrap setting is ignored after the first Release Please release.
+Keep the `x-release-please-version` comment on `Settings.app_version` so the API's
+reported version follows releases. The lockfile updater targets this application's
+entry only; dependency versions are not bumped by the release workflow.
+
+### One-time GitHub setup
+
+Under **Settings → Actions → General → Workflow permissions**, enable
+**Allow GitHub Actions to create and approve pull requests**. The workflow uses
+the automatic `GITHUB_TOKEN`; no PyPI token or custom secret is required.
+
+GitHub does not automatically trigger other workflows for PRs/tags created with
+`GITHUB_TOKEN`. If you later require PR CI or release-triggered publishing, use a
+GitHub App token or a suitably scoped token, or run the needed checks/publishing
+in this workflow. This repository currently has `tool.uv.package = false`, so
+these releases version the application; they do not build or upload a PyPI package.

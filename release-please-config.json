@@ -1,0 +1,26 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "bootstrap-sha": "a985c4e80b108ccb5e0fdf3ad6116c02767093f9",
+  "packages": {
+    ".": {
+      "release-type": "python",
+      "package-name": "ebt-snap-api",
+      "versioning": "default",
+      "include-component-in-tag": false,
+      "include-v-in-tag": true,
+      "bump-minor-pre-major": false,
+      "bump-patch-for-minor-pre-major": false,
+      "extra-files": [
+        {
+          "type": "toml",
+          "path": "uv.lock",
+          "jsonpath": "$.package[?(@.name == 'ebt-snap-api')].version"
+        },
+        {
+          "type": "generic",
+          "path": "app/config.py"
+        }
+      ]
+    }
+  }
+}

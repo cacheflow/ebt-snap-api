@@ -21,12 +21,15 @@ from sqlalchemy.orm import Session
 from app import queries
 from app.database import session_scope
 from app.schemas import StoreListResponse, StoreRead
+from app.utils.clamp import clamp
 
 T = TypeVar("T")
 
 # All tools only read public data.
 logger = logging.getLogger(__name__)
-
+MIN_LIMIT = 1
+DEFAULT_LIMIT = 25
+MAX_LIMIT = 100
 
 def _read_only(title: str) -> ToolAnnotations:
     return ToolAnnotations(
@@ -150,39 +153,33 @@ def create_mcp_server() -> FastMCP:
             ),
         ] = None,
         query: Query = None,
-        limit: Limit = 25,
+        limit: Limit = DEFAULT_LIMIT,
         offset: Offset = 0,
     ) -> StoreListResponse:
         """Search EBT/SNAP-authorized retailers (grocery stores, supermarkets,
-        convenience stores, farmers markets, etc.). Filters combine with AND."""
-        return await _run(
-            lambda s: queries.search_stores(
-                s,
-                state=state,
-                city=city,
-                zip_code=zip_code,
-                county=county,
-                store_type=store_type,
-                q=query,
-                limit=limit,
-                offset=offset,
+             stores, farmers markets, etc.). Filters combine with AND."""
+        try:
+            return await _run(
+                lambda s: queries.search_stores(
+                    s,
+                    state=state,
+                    city=city,
+                    zip_code=zip_code,
+                    county=county,
+                    store_type=store_type,
+                    q=query,
+                    limit=clamp(limit, MIN_LIMIT, MAX_LIMIT),
+                    offset=offset,
+                )
             )
-        )
+        except ToolError:
+            raise
+        except Exception:
+            logger.exception("Error searching SNAP retailers")
+            raise ToolError("Unexpected error searching SNAP retailers.") from None
 
     @mcp.tool(
-        title="Get SNAP retailer", 
-        annotations=_read_only("Get SNAP retailer")
-    )
-    async def get_store(record_id: RecordId) -> StoreRead:
-        """Get full details for one EBT/SNAP-authorized retailer by record_id
-        (from search_stores results)."""
-        store = await _run(lambda s: queries.get_store(s, record_id))
-        if store is None:
-            raise ToolError(f"No store with record_id {record_id}.")
-        return StoreRead.model_validate(store)
-
-    @mcp.tool(
-    title="Search Restaurant Meals Program restaurants",
+        title="Search Restaurant Meals Program restaurants",
         annotations=_read_only("Search Restaurant Meals Program restaurants"),
     )
     async def search_rmp_restaurants(
@@ -191,25 +188,132 @@ def create_mcp_server() -> FastMCP:
         zip_code: ZipCode = None,
         county: County = None,
         query: Query = None,
-        limit: Limit = 25,
+        limit: Limit = DEFAULT_LIMIT,
         offset: Offset = 0,
     ) -> StoreListResponse:
         """Search Restaurant Meals Program (RMP) locations: restaurants where
         eligible SNAP recipients (e.g. elderly, disabled, or homeless) can buy
         prepared meals with EBT. Filters combine with AND."""
-        return await _run(
-            lambda s: queries.search_stores(
-                s,
-                state=state,
-                city=city,
-                zip_code=zip_code,
-                county=county,
-                store_type=queries.RMP_STORE_TYPE,
-                q=query,
-                limit=limit,
-                offset=offset,
+        try:
+            return await _run(
+                lambda s: queries.search_stores(
+                    s,
+                    state=state,
+                    city=city,
+                    zip_code=zip_code,
+                    county=county,
+                    store_type=queries.RMP_STORE_TYPE,
+                    q=query,
+                    limit=clamp(limit, MIN_LIMIT, MAX_LIMIT),
+                    offset=offset,
+                )
             )
-        )
+        except ToolError:
+            raise
+        except Exception:
+            logger.exception("Error searching RMP restaurants")
+            raise ToolError("Unexpected error searching RMP restaurants.") from None
+
+    @mcp.tool(
+        title="Search convenience stores",
+        annotations=_read_only("Search convenience stores"),
+    )
+    async def search_convenience_stores(
+        state: State = None,
+        city: City = None,
+        zip_code: ZipCode = None,
+        county: County = None,
+        query: Query = None,
+        limit: Limit = DEFAULT_LIMIT,
+        offset: Offset = 0,
+    ) -> StoreListResponse:
+        """Search convenience stores where eligible SNAP recipients can buy
+        EBT-eligible items. Filters combine with AND."""
+        try:
+            clamped_limit = clamp(limit, MIN_LIMIT, MAX_LIMIT)
+            return await _run(
+                lambda s: queries.search_stores(
+                    s,
+                    state=state,
+                    city=city,
+                    zip_code=zip_code,
+                    county=county,
+                    store_type=queries.CONVENIENCE_STORE_TYPE,
+                    q=query,
+                    limit=clamped_limit,
+                    offset=offset,
+                )
+            )
+        except ToolError:
+            raise
+        except Exception:
+            logger.exception("Error searching convenience stores")
+            raise ToolError("Unexpected error searching convenience stores.") from None
+
+    @mcp.tool(
+        title="Get SNAP retailer",
+        annotations=_read_only("Get SNAP retailer"),
+    )
+    async def get_store(record_id: RecordId) -> StoreRead:
+        """Get full details for one EBT/SNAP-authorized retailer by record_id
+        (from search_stores results)."""
+        try:
+            def _fetch(s: Session) -> StoreRead | None:
+                store = queries.get_store(s, record_id)
+                if store is None:
+                    raise ToolError(
+                        f"No SNAP retailer with record_id {record_id}."
+                    )
+                return StoreRead.model_validate(store)
+
+            result = await _run(_fetch)
+            return result
+        except ToolError:
+            raise
+        except Exception:
+            logger.exception("Error getting store with record_id %s", record_id)
+            raise ToolError(
+                f"Unexpected error getting store with record_id {record_id}."
+            ) from None
+
+    @mcp.tool(
+        title="Search grocery stores",
+        annotations=_read_only("Search grocery stores"),
+    )
+    async def search_grocery_stores(
+        state: State = None,
+        city: City = None,
+        zip_code: ZipCode = None,
+        county: County = None,
+        query: Query = None,
+        limit: Limit = DEFAULT_LIMIT,
+        offset: Offset = 0,
+    ) -> StoreListResponse:
+        """Search grocery stores where eligible SNAP recipients can buy
+        EBT-eligible items. Filters combine with AND."""
+        try:
+            return await _run(
+                lambda s: queries.search_stores(
+                    s,
+                    state=state,
+                    city=city,
+                    zip_code=zip_code,
+                    county=county,
+                    store_type=[
+                        queries.GROCERY_STORE_TYPE,
+                        queries.SUPER_STORE_TYPE,
+                        queries.SUPER_MARKET_TYPE,
+                    ],
+                    q=query,
+                    limit=clamp(limit, MIN_LIMIT, MAX_LIMIT),
+                    offset=offset,
+                )
+            )
+        except ToolError:
+            raise
+        except Exception:
+            logger.exception("Error searching grocery stores")
+            raise ToolError("Unexpected error searching grocery stores.") from None
 
     @mcp.tool(
         title="Get Restaurant Meals Program restaurant",
@@ -218,13 +322,27 @@ def create_mcp_server() -> FastMCP:
     async def get_rmp_restaurant(record_id: RecordId) -> StoreRead:
         """Get full details for one Restaurant Meals Program location by
         record_id (from search_rmp_restaurants results)."""
-        store = await _run(
-            lambda s: queries.get_store(
-                s, record_id, store_type=queries.RMP_STORE_TYPE
+        try:
+            def _fetch(s: Session) -> StoreRead | None:
+                store = queries.get_store(
+                    s, record_id, store_type=queries.RMP_STORE_TYPE
+                )
+                if store is None:
+                    raise ToolError(
+                        f"No Restaurant Meals Program location with record_id {record_id}."
+                    )
+                return StoreRead.model_validate(store) if store is not None else None
+
+            result = await _run(_fetch)
+            return result
+        except ToolError:
+            raise
+        except Exception:
+            logger.exception(
+                "Error getting Restaurant Meals Program location %s", record_id
             )
-        )
-        if store is None:
-            raise ToolError(f"No Restaurant Meals Program location with record_id {record_id}.")
-        return StoreRead.model_validate(store)
+            raise ToolError(
+                f"Unexpected error getting Restaurant Meals Program location with record_id {record_id}."
+            ) from None
 
     return mcp
