@@ -6,7 +6,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.engine import Engine
 from sqlalchemy.engine.url import make_url
 from sqlalchemy.orm import Session
-from sqlalchemy.pool import NullPool
+from sqlalchemy.pool import QueuePool
 
 from app.config import get_settings
 
@@ -29,12 +29,24 @@ def get_ssl_connect_args() -> dict[str, str | None]:
 @lru_cache
 def get_engine() -> Engine:
     settings = get_settings()
-    engine_options = {"pool_pre_ping": True, "hide_parameters": True}
+    engine_options = {
+        "pool_pre_ping": True, 
+        "hide_parameters": True,
+        "pool_size": 5,
+        "max_overflow": 5,
+        "pool_recycle": 300,
+        "pool_timeout": 10,
+        "connect_args": {
+            "prepare_threshold": None,
+            "connect_timeout": 10,
+            **get_ssl_connect_args(),
+        },
+    }
 
-    engine_options["poolclass"] = NullPool
+    engine_options["poolclass"] = QueuePool
     engine_options["connect_args"] = {
         "prepare_threshold": None,
-        "connect_timeout": 10,
+        "connect_timeout": 15,
         **get_ssl_connect_args(),
     }
 
