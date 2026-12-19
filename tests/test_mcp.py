@@ -29,6 +29,8 @@ TOOL_NAMES = {
     "get_store",
     "search_rmp_restaurants",
     "get_rmp_restaurant",
+    "search_convenience_stores",
+    "search_grocery_stores",
 }
 
 
@@ -160,6 +162,8 @@ def test_every_tool_has_title_and_explicit_hints(mcp: McpClient) -> None:
         "get_store": "Get SNAP retailer",
         "search_rmp_restaurants": "Search Restaurant Meals Program restaurants",
         "get_rmp_restaurant": "Get Restaurant Meals Program restaurant",
+        "search_convenience_stores": "Search convenience stores",
+        "search_grocery_stores": "Search grocery stores",
     }
     for tool in tools:
         assert tool["annotations"] == {

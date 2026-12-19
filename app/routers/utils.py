@@ -1,24 +1,20 @@
+from collections.abc import Sequence
 import json
+import re
 
 from sqlalchemy import Select, or_
 from app.models import Store
-import json
-import re
 
 
 def clean(value: str | None) -> str | None:
     if value is None:
-        return ""
-    if isinstance(value, str):
-        value = value.strip()
-    if isinstance(value, list):
-        value = []
-        for v in value:
-            if isinstance(v, str):
-                v = v.strip()
-                if v:
-                    value.append(v)
-    return value or None
+        return None
+    cleaned = value.strip()
+    return cleaned or None
+
+
+def _normalize_store_type_filter(value: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "_", value.strip().lower()).strip("_")
 
 
 def apply_store_filters(
@@ -29,13 +25,12 @@ def apply_store_filters(
     zip_code: str | None,
     county: str | None = None,
     q: str | None = None,
-    store_type: str | None,
+    store_type: str | Sequence[str] | None,
 ) -> Select[tuple[Store]] | Select[tuple[int]]:
     state = clean(state)
     city = clean(city)
     zip_code = clean(zip_code)
     county = clean(county)
-    store_type = clean(store_type)
     q = clean(q)
 
     if state:
@@ -46,8 +41,22 @@ def apply_store_filters(
         stmt = stmt.where(Store.zip_code == zip_code)
     if county:
         stmt = stmt.where(Store.county.ilike(f"%{county}%"))
-    if store_type:
-        stmt = stmt.where(Store.store_type.ilike(f"%{store_type}%"))
+    if isinstance(store_type, str):
+        cleaned_type = clean(store_type)
+        if cleaned_type:
+            normalized = _normalize_store_type_filter(cleaned_type)
+            stmt = stmt.where(
+                or_(
+                    Store.store_type.ilike(f"%{cleaned_type}%"),
+                    Store.store_type.ilike(f"%{normalized}%"),
+                )
+            )
+    elif store_type:
+        cleaned_types = [
+            cleaned for item in store_type if isinstance(item, str) and (cleaned := clean(item))
+        ]
+        if cleaned_types:
+            stmt = stmt.where(Store.store_type.in_(cleaned_types))
 
     if q:
         query_pattern = f"%{q}%"
